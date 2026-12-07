@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: flight-reservation
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  mail:
+    host: localhost
+    port: 1025
+  mvc:
+    problemdetails:
+      enabled: true
+
+app:
+  mail:
+    from: noreply@flights.local
