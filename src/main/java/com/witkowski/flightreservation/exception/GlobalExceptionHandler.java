@@ -18,5 +18,9 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleConflict(ConflictException ex){
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
+    @ExceptionHandler(BusinessValidationException.class)
+    public ProblemDetail handleConflict(BusinessValidationException ex){
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
 
 }
