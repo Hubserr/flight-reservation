@@ -30,7 +30,8 @@ public class FlightService {
     }
     @Transactional(readOnly = true)
     public FlightResponse findById(Long id){
-        return flightMapper.toResponse(flightRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Flight with id: "+id+" doesn't exist")));
+        return flightMapper.toResponse(flightRepository.findById(id).
+                orElseThrow(()->new ResourceNotFoundException("Flight with id: "+id+" doesn't exist")));
     }
 
     @Transactional
