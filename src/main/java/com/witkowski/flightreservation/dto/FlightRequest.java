@@ -5,7 +5,7 @@ import jakarta.validation.constraints.*;
 import java.time.LocalDateTime;
 
 public record FlightRequest(
-        @NotBlank @Pattern(regexp = "^[A-Z0-9]{2}\\d{1,4}$]") String flightNumber,
+        @NotBlank @Pattern(regexp = "^[A-Z0-9]{2}\\d{1,4}$") String flightNumber,
         @NotBlank @Size(max=100) String departureAirport,
         @NotBlank @Size(max=100) String arrivalAirport,
         @NotNull @Future LocalDateTime departureTime,
