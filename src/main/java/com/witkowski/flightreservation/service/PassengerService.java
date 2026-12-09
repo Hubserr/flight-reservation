@@ -7,6 +7,7 @@ import com.witkowski.flightreservation.exception.ResourceNotFoundException;
 import com.witkowski.flightreservation.mapper.PassengerMapper;
 import com.witkowski.flightreservation.model.Passenger;
 import com.witkowski.flightreservation.repository.PassengerRepository;
+import com.witkowski.flightreservation.repository.ReservationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PassengerService {
     private final PassengerRepository passengerRepository;
     private final PassengerMapper passengerMapper;
+    private final ReservationRepository reservationRepository;
 
     @Transactional(readOnly = true)
     public PassengerResponse getPassenger(Long id){
@@ -54,6 +56,9 @@ public class PassengerService {
     @Transactional
     public void deletePassenger(Long id){
         passengerRepository.findById(id).orElseThrow(()-> new ResourceNotFoundException("Passenger with " +id +" doesn't exist"));
+        if(reservationRepository.existsByPassengerId(id)){
+            throw new ConflictException("Passenger "+id+" has reservation");
+        }
         passengerRepository.deleteById(id);
     }
 }

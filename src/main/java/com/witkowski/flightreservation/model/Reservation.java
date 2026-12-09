@@ -29,10 +29,16 @@ public class Reservation {
 
 
     private String reservationNumber;
-    private int seat_number;
+    private int seatNumber;
     private LocalDateTime createdAt;
 
     @PrePersist
     protected void onCreate(){createdAt = LocalDateTime.now();}
 
+    public Reservation(String reservationNumber, Flight flight,Passenger passenger, int seatNumber){
+        this.reservationNumber = reservationNumber;
+        this.flight = flight;
+        this.passenger = passenger;
+        this.seatNumber = seatNumber;
+    }
 }

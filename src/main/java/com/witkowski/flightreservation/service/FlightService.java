@@ -8,6 +8,7 @@ import com.witkowski.flightreservation.exception.ResourceNotFoundException;
 import com.witkowski.flightreservation.mapper.FlightMapper;
 import com.witkowski.flightreservation.model.Flight;
 import com.witkowski.flightreservation.repository.FlightRepository;
+import com.witkowski.flightreservation.repository.ReservationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -21,7 +22,7 @@ public class FlightService {
 
     private final FlightRepository flightRepository;
     private final FlightMapper flightMapper;
-
+    private final ReservationRepository reservationRepository;
 
 
     @Transactional(readOnly = true)
@@ -66,6 +67,9 @@ public class FlightService {
     @Transactional
     public void delete(Long id){
         flightRepository.findById(id).orElseThrow(()-> new ResourceNotFoundException("Flight with id: "+id+" doesn't exist"));
+        if(reservationRepository.existsByFlightId(id)){
+            throw new ConflictException("Flight "+ id+" has reservation");
+        }
         flightRepository.deleteById(id);
     }
 
