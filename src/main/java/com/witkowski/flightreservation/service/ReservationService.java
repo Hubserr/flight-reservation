@@ -3,6 +3,8 @@ package com.witkowski.flightreservation.service;
 import com.witkowski.flightreservation.dto.ReservationCreateRequest;
 import com.witkowski.flightreservation.dto.ReservationResponse;
 import com.witkowski.flightreservation.dto.ReservationUpdateRequest;
+import com.witkowski.flightreservation.event.ReservationCancelledEvent;
+import com.witkowski.flightreservation.event.ReservationCreatedEvent;
 import com.witkowski.flightreservation.exception.BusinessValidationException;
 import com.witkowski.flightreservation.exception.ConflictException;
 import com.witkowski.flightreservation.exception.ResourceNotFoundException;
@@ -14,6 +16,7 @@ import com.witkowski.flightreservation.repository.FlightRepository;
 import com.witkowski.flightreservation.repository.PassengerRepository;
 import com.witkowski.flightreservation.repository.ReservationRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -29,6 +32,7 @@ public class ReservationService {
     private final PassengerRepository passengerRepository;
     private final ReservationNumberGenerator numberGenerator;
     private final ReservationMapper reservationMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public ReservationResponse create(ReservationCreateRequest request){
@@ -49,6 +53,16 @@ public class ReservationService {
         String reservationNumber = generateUniqueReservationNumber();
         Reservation reservation = new Reservation(reservationNumber,flight,passenger,request.seatNumber());
         reservationRepository.saveAndFlush(reservation);
+
+        eventPublisher.publishEvent(new ReservationCreatedEvent(
+                reservation.getReservationNumber(),
+                flight.getFlightNumber(),
+                flight.getDepartureTime(),
+                reservation.getSeatNumber(),
+                passenger.getEmail(),
+                passenger.getFirstName() + " " + passenger.getLastName()
+        ));
+
         return reservationMapper.toResponse(reservation);
 
     }
@@ -85,15 +99,25 @@ public class ReservationService {
     }
     @Transactional
     public void cancel(String reservationNumber){
+
         Reservation reservation = reservationRepository.findByReservationNumber(reservationNumber)
                 .orElseThrow(()-> new ResourceNotFoundException("Reservation " + reservationNumber+" doesn't exist"));
         if (reservation.getFlight().hasDeparted(LocalDateTime.now())){
             throw new BusinessValidationException("Cannot cancel reservation for a flight that already has departed");
         }
+
+        Flight flight = reservation.getFlight();
+        Passenger passenger = reservation.getPassenger();
+
         reservationRepository.delete(reservation);
 
-
-    }
+        eventPublisher.publishEvent(new ReservationCancelledEvent(
+                reservation.getReservationNumber(),
+                flight.getFlightNumber(),
+                flight.getDepartureTime(),
+                passenger.getEmail(),
+                passenger.getFirstName() + " " + passenger.getLastName()
+        ));    }
 
 
 
