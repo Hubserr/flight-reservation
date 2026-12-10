@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flight Reservation System</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+    <div class="container topbar-inner">
+        <div class="brand">
+            <span class="brand-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>
+                </svg>
+            </span>
+            <div>
+                <div class="brand-title">Flight Reservation</div>
+                <div class="brand-subtitle">Booking Management</div>
+            </div>
+        </div>
+
+        <nav class="nav-tabs" role="tablist">
+            <button class="nav-tab active" data-tab="reservations" role="tab" aria-selected="true">
+                Reservations <span class="tab-count" id="count-reservations">0</span>
+            </button>
+            <button class="nav-tab" data-tab="flights" role="tab" aria-selected="false">
+                Flights <span class="tab-count" id="count-flights">0</span>
+            </button>
+            <button class="nav-tab" data-tab="passengers" role="tab" aria-selected="false">
+                Passengers <span class="tab-count" id="count-passengers">0</span>
+            </button>
+        </nav>
+
+        <div class="topbar-links">
+            <a href="/swagger-ui/index.html" target="_blank" rel="noopener" class="ext-link">Swagger UI</a>
+            <a href="http://localhost:8025" target="_blank" rel="noopener" class="ext-link">Mailpit</a>
+        </div>
+    </div>
+</header>
+
+<main class="container main-content">
+    <section class="stats-grid" aria-label="Overview">
+        <div class="stat-card">
+            <div class="stat-label">Upcoming Flights</div>
+            <div class="stat-value" id="stat-upcoming-flights">0</div>
+            <div class="stat-meta" id="stat-total-flights">0 total scheduled</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Registered Passengers</div>
+            <div class="stat-value" id="stat-passengers">0</div>
+            <div class="stat-meta">Unique email profiles</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Active Reservations</div>
+            <div class="stat-value" id="stat-active-reservations">0</div>
+            <div class="stat-meta" id="stat-total-reservations">0 total bookings</div>
+        </div>
+    </section>
+
+    <section id="tab-reservations" class="tab-panel active">
+        <div class="panel-header">
+            <div>
+                <h1>Reservations</h1>
+                <p class="panel-subtitle">Book seats, look up reservation codes, modify seats, or cancel upcoming trips.</p>
+            </div>
+            <div class="panel-actions">
+                <form id="reservation-lookup-form" class="lookup-form">
+                    <input type="text" id="reservation-lookup-input" placeholder="Lookup code (e.g. RES-A7K2M9)" autocomplete="off">
+                    <button type="submit" class="btn btn-secondary">Lookup</button>
+                </form>
+                <button class="btn btn-primary" id="btn-new-reservation">+ New Reservation</button>
+            </div>
+        </div>
+
+        <div id="lookup-result" class="lookup-banner hidden"></div>
+
+        <div class="table-card">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Flight</th>
+                        <th>Departure</th>
+                        <th>Seat</th>
+                        <th>Passenger</th>
+                        <th>Contact</th>
+                        <th>Status</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody id="reservations-tbody"></tbody>
+                </table>
+            </div>
+            <div id="reservations-empty" class="empty-state hidden">
+                No reservations yet. Click <strong>+ New Reservation</strong> to create the first booking.
+            </div>
+        </div>
+    </section>
+
+    <section id="tab-flights" class="tab-panel">
+        <div class="panel-header">
+            <div>
+                <h1>Flights</h1>
+                <p class="panel-subtitle">Manage routes, schedules, trip types, and seat capacity.</p>
+            </div>
+            <div class="panel-actions">
+                <input type="search" id="flights-search" class="search-input" placeholder="Filter by number or airport...">
+                <button class="btn btn-primary" id="btn-new-flight">+ Add Flight</button>
+            </div>
+        </div>
+
+        <div class="table-card">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Flight</th>
+                        <th>Route</th>
+                        <th>Departure</th>
+                        <th>Duration</th>
+                        <th>Type</th>
+                        <th>Seats</th>
+                        <th>Status</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody id="flights-tbody"></tbody>
+                </table>
+            </div>
+            <div id="flights-empty" class="empty-state hidden">
+                No flights match your filter.
+            </div>
+        </div>
+    </section>
+
+    <section id="tab-passengers" class="tab-panel">
+        <div class="panel-header">
+            <div>
+                <h1>Passengers</h1>
+                <p class="panel-subtitle">Manage passenger directory and contact details for email confirmations.</p>
+            </div>
+            <div class="panel-actions">
+                <input type="search" id="passengers-search" class="search-input" placeholder="Filter by name or email...">
+                <button class="btn btn-primary" id="btn-new-passenger">+ Add Passenger</button>
+            </div>
+        </div>
+
+        <div class="table-card">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody id="passengers-tbody"></tbody>
+                </table>
+            </div>
+            <div id="passengers-empty" class="empty-state hidden">
+                No passengers found.
+            </div>
+        </div>
+    </section>
+</main>
+
+<div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal" id="modal-box">
+        <div class="modal-header">
+            <h2 id="modal-title">Modal</h2>
+            <button type="button" class="icon-btn" id="modal-close" aria-label="Close">&times;</button>
+        </div>
+        <div id="modal-error" class="form-error hidden"></div>
+        <div id="modal-body" class="modal-body"></div>
+    </div>
+</div>
+
+<div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>
