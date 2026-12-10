@@ -15,6 +15,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+
 
 @Service
 @RequiredArgsConstructor
@@ -38,8 +40,8 @@ public class FlightService {
     @Transactional
     public FlightResponse create(FlightRequest request){
 
-        if(flightRepository.existsByFlightNumber(request.flightNumber())){
-            throw new ConflictException("Flight already exists");
+        if(existsOnSameDate(request.flightNumber(), request.departureTime())){
+            throw new ConflictException("Flight already exists on this date");
         }
         if(request.arrivalAirport().trim().equalsIgnoreCase(request.departureAirport().trim())){
             throw new BusinessValidationException("Arrival and Departure Airports cannot be the same");
@@ -50,12 +52,18 @@ public class FlightService {
     @Transactional
     public FlightResponse update(Long id,FlightRequest request){
         Flight flight = flightRepository.findById(id).orElseThrow(()-> new ResourceNotFoundException("Flight with id: "+id+" doesn't exist"));
-        if(!request.flightNumber().equals(flight.getFlightNumber())&&flightRepository.existsByFlightNumber(request.flightNumber())){
-                throw new ConflictException("Flight already exists");
+        boolean sameFlightSlot = request.flightNumber().equals(flight.getFlightNumber())
+                && request.departureTime().toLocalDate().equals(flight.getDepartureTime().toLocalDate());
+        if(!sameFlightSlot && existsOnSameDate(request.flightNumber(), request.departureTime())){
+                throw new ConflictException("Flight already exists on this date");
         }
 
         if(request.arrivalAirport().trim().equalsIgnoreCase(request.departureAirport().trim())){
             throw new BusinessValidationException("Arrival and Departure Airports cannot be the same");
+        }
+        if(request.seatCount() < flight.getSeatCount()
+                && reservationRepository.existsByFlightIdAndSeatNumberGreaterThan(id, request.seatCount())){
+            throw new ConflictException("Cannot reduce seat count below already reserved seats");
         }
         flight.update(request.flightNumber(),request.departureAirport(), request.arrivalAirport(),
                 request.departureTime(), request.durationMinutes(), request.roundTrip(), request.seatCount());
@@ -73,11 +81,11 @@ public class FlightService {
         flightRepository.deleteById(id);
     }
 
-
-
-
-
-
-
-
+    private boolean existsOnSameDate(String flightNumber, LocalDateTime departureTime){
+        LocalDateTime dayStart = departureTime.toLocalDate().atStartOfDay();
+        LocalDateTime dayEnd = dayStart.plusDays(1);
+        return flightRepository.existsByFlightNumberAndDepartureTimeGreaterThanEqualAndDepartureTimeLessThan(
+                flightNumber, dayStart, dayEnd
+        );
+    }
 }

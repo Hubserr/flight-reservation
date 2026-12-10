@@ -62,9 +62,9 @@ class PassengerServiceTest {
     }
 
     @Test
-    void shouldCreatePassenger() {
-        PassengerRequest request = new PassengerRequest("Anna", "Nowak", "anna.nowak@example.com", "+48600300400");
-        when(passengerRepository.existsByEmail("anna.nowak@example.com")).thenReturn(false);
+    void shouldCreatePassengerWithNormalizedEmail() {
+        PassengerRequest request = new PassengerRequest("Anna", "Nowak", "  Anna.Nowak@Example.COM ", "+48600300400");
+        when(passengerRepository.existsByEmailIgnoreCase("anna.nowak@example.com")).thenReturn(false);
         when(passengerRepository.save(any(Passenger.class))).thenAnswer(invocation -> {
             Passenger saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 2L);
@@ -80,9 +80,9 @@ class PassengerServiceTest {
     }
 
     @Test
-    void shouldRejectDuplicateEmailOnCreate() {
-        PassengerRequest request = new PassengerRequest("Jan", "Kowalski", "jan.kowalski@example.com", "+48600100200");
-        when(passengerRepository.existsByEmail("jan.kowalski@example.com")).thenReturn(true);
+    void shouldRejectDuplicateEmailIgnoringCaseOnCreate() {
+        PassengerRequest request = new PassengerRequest("Jan", "Kowalski", "JAN.Kowalski@example.com", "+48600100200");
+        when(passengerRepository.existsByEmailIgnoreCase("jan.kowalski@example.com")).thenReturn(true);
 
         assertThatThrownBy(() -> passengerService.addPassenger(request))
                 .isInstanceOf(ConflictException.class);
@@ -92,7 +92,7 @@ class PassengerServiceTest {
     @Test
     void shouldUpdatePassenger() {
         Passenger existing = createPassenger(1L, "jan.kowalski@example.com");
-        PassengerRequest request = new PassengerRequest("Janusz", "Kowalski", "janusz.kowalski@example.com", "+48600999888");
+        PassengerRequest request = new PassengerRequest("Janusz", "Kowalski", "  Janusz.Kowalski@Example.com ", "+48600999888");
         when(passengerRepository.findById(1L)).thenReturn(Optional.of(existing));
         when(passengerRepository.existsByEmailIgnoreCase("janusz.kowalski@example.com")).thenReturn(false);
 
@@ -112,6 +112,7 @@ class PassengerServiceTest {
         PassengerResponse response = passengerService.updatePassenger(1L, request);
 
         assertThat(response.lastName()).isEqualTo("Nowak");
+        assertThat(response.email()).isEqualTo("jan.kowalski@example.com");
         verify(passengerRepository, never()).existsByEmailIgnoreCase(any());
     }
 

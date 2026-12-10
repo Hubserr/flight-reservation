@@ -22,6 +22,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -67,10 +68,12 @@ class FlightServiceTest {
     @Test
     void shouldCreateFlight() {
         LocalDateTime departure = LocalDateTime.now().plusDays(15);
+        LocalDateTime dayStart = departure.toLocalDate().atStartOfDay();
         FlightRequest request = new FlightRequest(
                 "LO123", "Warszawa (WAW)", "Paryż (CDG)", departure, 140, false, 180
         );
-        when(flightRepository.existsByFlightNumber("LO123")).thenReturn(false);
+        when(flightRepository.existsByFlightNumberAndDepartureTimeGreaterThanEqualAndDepartureTimeLessThan(
+                "LO123", dayStart, dayStart.plusDays(1))).thenReturn(false);
         when(flightRepository.save(any(Flight.class))).thenAnswer(invocation -> {
             Flight saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 1L);
@@ -86,11 +89,14 @@ class FlightServiceTest {
     }
 
     @Test
-    void shouldRejectDuplicateFlightNumber() {
+    void shouldRejectDuplicateFlightNumberOnSameDate() {
+        LocalDateTime departure = LocalDateTime.now().plusDays(15);
+        LocalDateTime dayStart = departure.toLocalDate().atStartOfDay();
         FlightRequest request = new FlightRequest(
-                "LO123", "Warszawa (WAW)", "Paryż (CDG)", LocalDateTime.now().plusDays(15), 140, false, 180
+                "LO123", "Warszawa (WAW)", "Paryż (CDG)", departure, 140, false, 180
         );
-        when(flightRepository.existsByFlightNumber("LO123")).thenReturn(true);
+        when(flightRepository.existsByFlightNumberAndDepartureTimeGreaterThanEqualAndDepartureTimeLessThan(
+                "LO123", dayStart, dayStart.plusDays(1))).thenReturn(true);
 
         assertThatThrownBy(() -> flightService.create(request))
                 .isInstanceOf(ConflictException.class);
@@ -99,10 +105,13 @@ class FlightServiceTest {
 
     @Test
     void shouldRejectSameDepartureAndArrivalAirport() {
+        LocalDateTime departure = LocalDateTime.now().plusDays(15);
+        LocalDateTime dayStart = departure.toLocalDate().atStartOfDay();
         FlightRequest request = new FlightRequest(
-                "LO123", " Warszawa (WAW) ", "warszawa (waw)", LocalDateTime.now().plusDays(15), 140, false, 180
+                "LO123", " Warszawa (WAW) ", "warszawa (waw)", departure, 140, false, 180
         );
-        when(flightRepository.existsByFlightNumber("LO123")).thenReturn(false);
+        when(flightRepository.existsByFlightNumberAndDepartureTimeGreaterThanEqualAndDepartureTimeLessThan(
+                "LO123", dayStart, dayStart.plusDays(1))).thenReturn(false);
 
         assertThatThrownBy(() -> flightService.create(request))
                 .isInstanceOf(BusinessValidationException.class);
@@ -113,11 +122,14 @@ class FlightServiceTest {
     void shouldUpdateFlight() {
         Flight existing = createFlight(1L, "LO281", LocalDateTime.now().plusDays(10));
         LocalDateTime newDeparture = LocalDateTime.now().plusDays(20);
+        LocalDateTime dayStart = newDeparture.toLocalDate().atStartOfDay();
         FlightRequest request = new FlightRequest(
                 "LO999", "Kraków (KRK)", "Oslo (OSL)", newDeparture, 110, true, 160
         );
         when(flightRepository.findById(1L)).thenReturn(Optional.of(existing));
-        when(flightRepository.existsByFlightNumber("LO999")).thenReturn(false);
+        when(flightRepository.existsByFlightNumberAndDepartureTimeGreaterThanEqualAndDepartureTimeLessThan(
+                "LO999", dayStart, dayStart.plusDays(1))).thenReturn(false);
+        when(reservationRepository.existsByFlightIdAndSeatNumberGreaterThan(1L, 160)).thenReturn(false);
 
         FlightResponse response = flightService.update(1L, request);
 
@@ -129,10 +141,11 @@ class FlightServiceTest {
     }
 
     @Test
-    void shouldAllowUpdateWithSameFlightNumber() {
-        Flight existing = createFlight(1L, "LO281", LocalDateTime.now().plusDays(10));
+    void shouldAllowUpdateWithSameFlightNumberAndDate() {
+        LocalDateTime departure = LocalDateTime.now().plusDays(10).withHour(8).withMinute(30);
+        Flight existing = createFlight(1L, "LO281", departure);
         FlightRequest request = new FlightRequest(
-                "LO281", "Warszawa (WAW)", "Berlin (BER)", LocalDateTime.now().plusDays(12), 90, false, 150
+                "LO281", "Warszawa (WAW)", "Berlin (BER)", departure.withHour(14), 90, false, 180
         );
         when(flightRepository.findById(1L)).thenReturn(Optional.of(existing));
 
@@ -140,20 +153,70 @@ class FlightServiceTest {
 
         assertThat(response.flightNumber()).isEqualTo("LO281");
         assertThat(response.arrivalAirport()).isEqualTo("Berlin (BER)");
-        verify(flightRepository, never()).existsByFlightNumber(any());
+        verify(flightRepository, never())
+                .existsByFlightNumberAndDepartureTimeGreaterThanEqualAndDepartureTimeLessThan(any(), any(), any());
     }
 
     @Test
-    void shouldRejectUpdateWhenNewFlightNumberAlreadyExists() {
+    void shouldRejectUpdateWhenNewFlightNumberAlreadyExistsOnTargetDate() {
         Flight existing = createFlight(1L, "LO281", LocalDateTime.now().plusDays(10));
+        LocalDateTime newDeparture = LocalDateTime.now().plusDays(12);
+        LocalDateTime dayStart = newDeparture.toLocalDate().atStartOfDay();
         FlightRequest request = new FlightRequest(
-                "LO999", "Warszawa (WAW)", "Berlin (BER)", LocalDateTime.now().plusDays(12), 90, false, 150
+                "LO999", "Warszawa (WAW)", "Berlin (BER)", newDeparture, 90, false, 150
         );
         when(flightRepository.findById(1L)).thenReturn(Optional.of(existing));
-        when(flightRepository.existsByFlightNumber("LO999")).thenReturn(true);
+        when(flightRepository.existsByFlightNumberAndDepartureTimeGreaterThanEqualAndDepartureTimeLessThan(
+                "LO999", dayStart, dayStart.plusDays(1))).thenReturn(true);
 
         assertThatThrownBy(() -> flightService.update(1L, request))
                 .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void shouldRejectUpdateWhenSameFlightNumberAlreadyExistsOnNewDate() {
+        Flight existing = createFlight(1L, "LO281", LocalDateTime.now().plusDays(10));
+        LocalDateTime newDeparture = LocalDateTime.now().plusDays(11);
+        LocalDateTime dayStart = newDeparture.toLocalDate().atStartOfDay();
+        FlightRequest request = new FlightRequest(
+                "LO281", "Warszawa (WAW)", "Londyn (LHR)", newDeparture, 150, false, 180
+        );
+        when(flightRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(flightRepository.existsByFlightNumberAndDepartureTimeGreaterThanEqualAndDepartureTimeLessThan(
+                "LO281", dayStart, dayStart.plusDays(1))).thenReturn(true);
+
+        assertThatThrownBy(() -> flightService.update(1L, request))
+                .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void shouldRejectReducingSeatCountBelowReservedSeats() {
+        LocalDateTime departure = LocalDateTime.now().plusDays(10);
+        Flight existing = createFlight(1L, "LO281", departure);
+        FlightRequest request = new FlightRequest(
+                "LO281", "Warszawa (WAW)", "Londyn (LHR)", departure, 150, false, 50
+        );
+        when(flightRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(reservationRepository.existsByFlightIdAndSeatNumberGreaterThan(1L, 50)).thenReturn(true);
+
+        assertThatThrownBy(() -> flightService.update(1L, request))
+                .isInstanceOf(ConflictException.class);
+        assertThat(existing.getSeatCount()).isEqualTo(180);
+    }
+
+    @Test
+    void shouldNotCheckReservedSeatsWhenSeatCountNotReduced() {
+        LocalDateTime departure = LocalDateTime.now().plusDays(10);
+        Flight existing = createFlight(1L, "LO281", departure);
+        FlightRequest request = new FlightRequest(
+                "LO281", "Warszawa (WAW)", "Londyn (LHR)", departure, 150, false, 200
+        );
+        when(flightRepository.findById(1L)).thenReturn(Optional.of(existing));
+
+        FlightResponse response = flightService.update(1L, request);
+
+        assertThat(response.seatCount()).isEqualTo(200);
+        verify(reservationRepository, never()).existsByFlightIdAndSeatNumberGreaterThan(any(), anyInt());
     }
 
     @Test

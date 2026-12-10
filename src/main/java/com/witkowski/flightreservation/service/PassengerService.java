@@ -14,6 +14,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
+
 @Service
 @RequiredArgsConstructor
 public class PassengerService {
@@ -34,7 +36,8 @@ public class PassengerService {
 
     @Transactional
     public PassengerResponse addPassenger(PassengerRequest request){
-        if(passengerRepository.existsByEmail(request.email())){
+        String normalizedEmail = normalizeEmail(request.email());
+        if(passengerRepository.existsByEmailIgnoreCase(normalizedEmail)){
             throw new ConflictException("Passenger already exists");
         }
         Passenger passenger = passengerMapper.toEntity(request);
@@ -45,12 +48,13 @@ public class PassengerService {
         Passenger passenger = passengerRepository.findById(id).orElseThrow(()->
                 new ResourceNotFoundException("Passenger with " +id +" doesn't exist"));
 
-        if(!passenger.getEmail().equalsIgnoreCase(request.email().trim().toLowerCase())&&
-                passengerRepository.existsByEmailIgnoreCase(request.email().trim().toLowerCase())){
+        String normalizedEmail = normalizeEmail(request.email());
+        if(!passenger.getEmail().equalsIgnoreCase(normalizedEmail)&&
+                passengerRepository.existsByEmailIgnoreCase(normalizedEmail)){
                 throw new ConflictException("This e-mail is already taken");
         }
 
-        passenger.update(request.firstName(), request.lastName(), request.email(), request.phone());
+        passenger.update(request.firstName(), request.lastName(), normalizedEmail, request.phone());
         return passengerMapper.toResponse(passenger);
     }
     @Transactional
@@ -60,5 +64,9 @@ public class PassengerService {
             throw new ConflictException("Passenger "+id+" has reservation");
         }
         passengerRepository.deleteById(id);
+    }
+
+    private String normalizeEmail(String email){
+        return email.trim().toLowerCase(Locale.ROOT);
     }
 }
